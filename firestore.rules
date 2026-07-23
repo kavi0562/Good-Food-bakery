@@ -1,0 +1,40 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    function isAdmin() {
+      return request.auth != null && request.auth.token.email == "kathwiknadimpalli@gmail.com";
+    }
+
+    match /orders/{orderId} {
+      // Students can read their own orders, Admin can read all
+      allow read: if isAdmin() || (request.auth != null && resource.data.studentEmail == request.auth.token.email);
+      // Students can create orders
+      allow create: if request.auth != null;
+      // Admin can update orders, students cannot update directly (handled via Cloud Functions)
+      allow update, delete: if isAdmin();
+    }
+    
+    // Notifications (internal logging)
+    match /notifications/{notifId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Counters for order number generation
+    match /counters/{counterId} {
+      // Students need to read/update the counter to place orders
+      allow read, write: if request.auth != null;
+    }
+
+    // Food menu
+    match /foods/{foodId} {
+      allow read: if true; // anyone can read food menu
+      allow write: if isAdmin();
+    }
+    
+    // Users profile and tokens
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+  }
+}
